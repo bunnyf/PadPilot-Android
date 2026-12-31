@@ -5,6 +5,10 @@
 <h1 align="center">PadPilot for Android</h1>
 
 <p align="center">
+  <a href="https://github.com/bunnyf/PadPilot-Android/releases/latest/download/PadPilot-Android.apk"><strong>APK をダウンロード</strong></a> · Android 9+ · <a href="LICENSE">MIT ライセンス</a>
+</p>
+
+<p align="center">
   <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · 日本語 · <a href="README.th.md">ภาษาไทย</a>
 </p>
 

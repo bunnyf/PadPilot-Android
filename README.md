@@ -5,6 +5,10 @@
 <h1 align="center">PadPilot for Android</h1>
 
 <p align="center">
+  <a href="https://github.com/bunnyf/PadPilot-Android/releases/latest/download/PadPilot-Android.apk"><strong>下载 APK</strong></a> · Android 9+ · <a href="LICENSE">MIT 许可证</a>
+</p>
+
+<p align="center">
   用 Android 手机当蓝牙键盘和触控板，双手横握，直接控制 iPad。<br>
   <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.th.md">ภาษาไทย</a> · <a href="docs/使用指南.md">使用指南</a> · <a href="docs/构建说明.md">构建与安装</a> · <a href="docs/同类项目.md">同类项目</a>
 </p>

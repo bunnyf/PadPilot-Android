@@ -5,6 +5,10 @@
 <h1 align="center">PadPilot for Android</h1>
 
 <p align="center">
+  <a href="https://github.com/bunnyf/PadPilot-Android/releases/latest/download/PadPilot-Android.apk"><strong>Download APK</strong></a> · Android 9+ · <a href="LICENSE">MIT License</a>
+</p>
+
+<p align="center">
   Turn an Android phone into a Bluetooth keyboard and trackpad for your iPad.<br>
   <a href="README.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.th.md">ภาษาไทย</a> · <a href="#pair-your-ipad">Pair your iPad</a> · <a href="#build-from-source">Build from source</a>
 </p>
