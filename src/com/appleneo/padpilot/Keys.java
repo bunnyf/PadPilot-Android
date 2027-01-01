@@ -17,6 +17,14 @@ final class Keys {
     void windows(){shortcut(0,GUI);}
     void windowsLanguage(){shortcut(SPACE,GUI);}
     void macLanguage(boolean next){shortcut(SPACE,next?CTRL|ALT:CTRL);}
+    // Android physical keyboard navigation. Use Meta+Tab for the overview,
+    // not Alt+Tab, which can immediately switch apps when Alt is released.
+    enum AndroidNav {
+        BACK(41), HOME(40), RECENTS(43); // Escape, Enter, Tab
+        final int usage;
+        AndroidNav(int usage){this.usage=usage;}
+    }
+    void navigate(AndroidNav key){shortcut(key.usage,GUI);}
     private static final String DIGITS="1234567890", SYMBOLS="-=[]\\#;'`,./";
     private static final String UPPER="!@#$%^&*()_+{}|~:\"~<>?";
     static int usage(char c){

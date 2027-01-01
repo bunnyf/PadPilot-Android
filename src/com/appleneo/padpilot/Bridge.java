@@ -170,6 +170,7 @@ final class Bridge implements BluetoothProfile.ServiceListener {
             if(!proxy.sendReport(remote,id,body)) ui.note("E1 · 系统未接受输入，请检查蓝牙连接。");
         } catch(RuntimeException e) { ui.note(ui.t("E2 · 发送失败 · ")+e.getClass().getSimpleName()); }
     }
+    boolean bootMouse(){return boot;}
     void mouse(int btn,int dx,int dy,int wheel) {
         buttons=btn;
         send(Reports.MOUSE,Reports.mouse(btn,dx,dy,wheel,boot));

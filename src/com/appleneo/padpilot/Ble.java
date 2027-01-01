@@ -300,6 +300,7 @@ final class Ble {
         if(!enabled(c)||code<0||code>0x73||(code==0&&modifier==0))return;
         queue.add(new Frame(c,Reports.key(code,modifier)));queue.add(new Frame(c,Reports.key(0,0)));pump();
     }
+    boolean bootMouse(){return mode==0;}
     void mouse(int b,int dx,int dy,int scroll){
         BluetoothGattCharacteristic c=mouseInput();
         if(!enabled(c))return;

@@ -83,12 +83,26 @@ final class Track {
     // A dedicated wheel gesture cannot move the pointer, tap or compete with a drag.
     boolean canScroll(){return mask()==0 && count==0;}
     void resetScroll(){scrollFraction=0;}
+    // Buttons scroll towards the named end of the list. A finger moves the content,
+    // so an upward swipe and the "scroll down" button both send a negative wheel.
+    void scrollButton(boolean up,int length){
+        if(!canScroll())return;
+        resetScroll();
+        int ticks=length<=0?1:length==1?3:6;
+        wheel(up?ticks:-ticks);
+    }
+    void scrollList(float delta,int length){
+        if(canScroll())scroll(delta*(length<=0?.5f:length==1?1f:2f));
+    }
+    private void wheel(int ticks){
+        if(ticks!=0)sink.send(0,0,0,reverse?-ticks:ticks);
+    }
     void scroll(float delta){
         if(mask()!=0)return;
         scrollFraction+=delta/(precise?24f:12f);
         int ticks=(int)scrollFraction;
         scrollFraction-=ticks;
-        if(ticks!=0)sink.send(0,0,0,reverse?-ticks:ticks);
+        wheel(ticks);
     }
     void end(long now){
         boolean click=count==1 && !multi && !usedButton && mask()==0 && !moved && now-start<HOLD_MS;

@@ -31,8 +31,10 @@ final class Deck extends LinearLayout {
     private Page page;
     private final PhoneActions gestures;
     private final MacroRunner runner;
-    private int length;
-    private boolean typing,wide,mirror,symbol,comeBack,flick;
+    private int length,scrollLength;
+    private boolean typing,wide,mirror,symbol,comeBack;
+    private enum PhoneMode { POINT, SCROLL, SWIPE }
+    private PhoneMode phoneMode=PhoneMode.POINT;
     private CustomPanel custom;
     private TextView latch,primary,deviceLabel;
     private Surface pad;
@@ -48,6 +50,7 @@ final class Deck extends LinearLayout {
             }
         };
         length=Math.max(0,Math.min(2,ui.getPreferences(0).getInt("swipeLength",1)));
+        scrollLength=Math.max(0,Math.min(2,ui.getPreferences(0).getInt("scrollLength",1)));
         comeBack=ui.getPreferences(0).getBoolean("recenter",true);
         PhoneActions.Timer timer=new PhoneActions.Timer(){
             public void schedule(Runnable r,int ms){postDelayed(r,ms);}
@@ -289,13 +292,19 @@ final class Deck extends LinearLayout {
             style(v,on?INK:SUB,on?MINT:RAIL);v.setSelected(on);
         };
         v.setOnClickListener(t->{
-            if(direction)track.reverse=!track.reverse;else track.precise=!track.precise;
-            track.resetScroll();
-            ui.getPreferences(0).edit().putBoolean(direction?"reverse":"precise",direction?track.reverse:track.precise).apply();
+            if(direction)toggleReverse();
+            else{
+                track.precise=!track.precise;track.resetScroll();
+                ui.getPreferences(0).edit().putBoolean("precise",track.precise).apply();
+            }
             show.run();pad.invalidate();
         });
         LayoutParams p=size(dp(direction?74:49),MATCH_PARENT);
         p.setMargins(dp(4),dp(3),0,dp(3));row.addView(v,p);show.run();
+    }
+    private void toggleReverse(){
+        track.reverse=!track.reverse;track.resetScroll();
+        ui.getPreferences(0).edit().putBoolean("reverse",track.reverse).apply();
     }
     private String rate(){return Float.toString(track.speed)+"×";}
     private LinearLayout touchArea(){
@@ -366,9 +375,43 @@ final class Deck extends LinearLayout {
             }
         }
     }
+    private boolean phoneReady(){
+        return page==Page.PHONE && isAttachedToWindow() && hasWindowFocus() &&
+            allowMouse && !gestures.busy() && pad!=null && !pad.touching;
+    }
     private void runPhone(PhoneActions.Action action){
-        if(!isAttachedToWindow() || !hasWindowFocus() || !allowMouse || (pad!=null&&pad.touching))return;
+        if(!phoneReady())return;
         if(gestures.start(action,length,comeBack))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+    private void verticalKey(LinearLayout row,boolean up){
+        TextView button=tile(row,"",1,16,MINT,KEY,()->{
+            if(!phoneReady())return;
+            if(phoneMode==PhoneMode.SWIPE){
+                runPhone(up?PhoneActions.Action.UP:PhoneActions.Action.DOWN);
+            }else{
+                track.scrollButton(up,scrollLength);
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        });
+        updateKeys.add(()->button.setText(ui.t(phoneMode==PhoneMode.SWIPE?
+            (up?"↑   上滑":"↓   下滑"):(up?"↑   向上滚动":"↓   向下滚动"))));
+    }
+    private void navKey(LinearLayout row,String title,Keys.AndroidNav nav){
+        tile(row,title,1,15,WHITE,AUX,()->{
+            if(!allowKeys || !phoneReady())return;
+            keys.navigate(nav);
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+    }
+    private void phoneModeKey(LinearLayout row,String title,PhoneMode mode){
+        TextView button=tile(row,title,1,15,MINT,AUX,()->{
+            if(phoneReady())setPhoneMode(mode);
+        });
+        updateKeys.add(()->{
+            boolean selected=phoneMode==mode;
+            style(button,selected?INK:SUB,selected?MINT:RAIL);
+            button.setSelected(selected);
+        });
     }
     private void actionKey(LinearLayout row,String title,PhoneActions.Action action,float weight,int fg,int bg){
         tile(row,title,weight,16,fg,bg,()->runPhone(action));
@@ -385,54 +428,69 @@ final class Deck extends LinearLayout {
             addView(tools,h(1));addView(new Space(ui),size(MATCH_PARENT,dp(8)));
             addView(cluster,h(1));
         }
-        actionKey(line(cluster,1),"↑   上滑",PhoneActions.Action.UP,1,MINT,KEY);
+        verticalKey(line(cluster,1),true);
         LinearLayout middle=line(cluster,1.15f);
         actionKey(middle,"←  左滑",PhoneActions.Action.LEFT,1,MINT,KEY);
         actionKey(middle,"单击",PhoneActions.Action.TAP,.82f,INK,MINT);
         actionKey(middle,"右滑  →",PhoneActions.Action.RIGHT,1,MINT,KEY);
-        actionKey(line(cluster,1),"↓   下滑",PhoneActions.Action.DOWN,1,MINT,KEY);
+        verticalKey(line(cluster,1),false);
         LinearLayout extras=line(cluster,1.1f);
         actionKey(extras,"♥   双击点赞",PhoneActions.Action.LIKE,1.65f,0xffffb3c9,0xff532940);
         actionKey(extras,"长按",PhoneActions.Action.HOLD,1,WHITE,AUX);
+        if(allowKeys){
+            LinearLayout nav=line(cluster,1);
+            navKey(nav,"◁  返回",Keys.AndroidNav.BACK);
+            navKey(nav,"○  主页",Keys.AndroidNav.HOME);
+            navKey(nav,"□  最近任务",Keys.AndroidNav.RECENTS);
+        }
         LinearLayout mode=box(true);
         tools.addView(mode,size(MATCH_PARENT,dp(48)));
-        TextView position=tile(mode,"定位指针",1,15,MINT,AUX,()->setFlick(false));
-        TextView swipe=tile(mode,"手势滑动",1,15,MINT,AUX,()->setFlick(true));
-        updateKeys.add(()->{
-            style(position,!flick?INK:SUB,!flick?MINT:RAIL);
-            style(swipe,flick?INK:SUB,flick?MINT:RAIL);
-            position.setSelected(!flick);swipe.setSelected(flick);
-        });
+        phoneModeKey(mode,"定位指针",PhoneMode.POINT);
+        phoneModeKey(mode,"列表滚动",PhoneMode.SCROLL);
+        phoneModeKey(mode,"手势滑动",PhoneMode.SWIPE);
         if(wide)topButton(mode,"换手",60,()->{
             mirror=!mirror;ui.getPreferences(0).edit().putBoolean("mirror",mirror).apply();render(true);
         });
         pad=new Surface();
         LayoutParams area=h(1);area.setMargins(dp(2),dp(6),dp(2),dp(6));tools.addView(pad,area);
         LinearLayout opts=box(true);tools.addView(opts,size(MATCH_PARENT,dp(49)));
-        String[] scales={"短滑","标准","长滑"};
+        String[] scales={"短滑","标准","长滑"},steps={"小步","标准","大步"};
         for(int i=0;i<scales.length;i++){
             int n=i;
             TextView control=tile(opts,scales[i],1,14,SUB,AUX,()->{
-                length=n;ui.getPreferences(0).edit().putInt("swipeLength",n).apply();refresh();
+                if(!phoneReady())return;
+                boolean drag=phoneMode==PhoneMode.SWIPE;
+                if(drag)length=n;else scrollLength=n;
+                ui.getPreferences(0).edit().putInt(drag?"swipeLength":"scrollLength",n).apply();refresh();
             });
             updateKeys.add(()->{
-                style(control,n==length?MINT:SUB,n==length?KEY:RAIL);
-                control.setSelected(n==length);
+                boolean drag=phoneMode==PhoneMode.SWIPE;
+                boolean selected=n==(drag?length:scrollLength);
+                control.setText(ui.t(drag?scales[n]:steps[n]));
+                style(control,selected?MINT:SUB,selected?KEY:RAIL);
+                control.setSelected(selected);
             });
         }
-        TextView restore=tile(opts,"滑后回位",1.65f,14,MINT,AUX,()->{
-            comeBack=!comeBack;ui.getPreferences(0).edit().putBoolean("recenter",comeBack).apply();refresh();
+        TextView option=tile(opts,"",1.65f,14,MINT,AUX,()->{
+            if(!phoneReady())return;
+            if(phoneMode==PhoneMode.SWIPE){
+                comeBack=!comeBack;
+                ui.getPreferences(0).edit().putBoolean("recenter",comeBack).apply();
+            }else toggleReverse();
+            refresh();
         });
         updateKeys.add(()->{
-            restore.setText(ui.t(comeBack?"回位 · 开":"回位 · 关"));
-            style(restore,comeBack?MINT:SUB,comeBack?KEY:RAIL);restore.setSelected(comeBack);
+            boolean drag=phoneMode==PhoneMode.SWIPE, on=drag?comeBack:track.reverse;
+            option.setText(ui.t(drag?(comeBack?"回位 · 开":"回位 · 关"):"反向滚动"));
+            style(option,on?INK:SUB,on?MINT:RAIL);option.setSelected(on);
         });
-        setFlick(flick);
+        setPhoneMode(phoneMode);
     }
-    private void setFlick(boolean value){
-        if(pad.touching)return;
-        flick=value;
-        pad.setContentDescription(ui.t(value?"手势区，单指向四个方向滑动":"定位区，移动指针，不点击"));
+    private void setPhoneMode(PhoneMode mode){
+        phoneMode=mode;
+        track.resetScroll();
+        pad.setContentDescription(ui.t(mode==PhoneMode.SWIPE?"手势区，单指向四个方向滑动":
+            mode==PhoneMode.SCROLL?"单指上下滑动滚动页面":"单指定位，双指滚动"));
         pad.invalidate();refresh();
     }
     private final class Surface extends View {
@@ -468,7 +526,8 @@ final class Deck extends LinearLayout {
             String caption=track.locked()?"左键已锁住  ·  抬手继续拖动":
                 lock?"左键按下  ·  拖动中":"轻点选择  ·  长按拖动  ·  双指滚动";
             if(page==Page.PHONE){
-                caption=gestures.busy()?gestures.label():flick?"向上、下、左、右滑动":"先将指针移到内容中央";
+                caption=gestures.busy()?gestures.label():phoneMode==PhoneMode.SWIPE?"向上、下、左、右滑动":
+                    phoneMode==PhoneMode.SCROLL?"单指上下滚动列表":"单指定位，双指滚动";
             }
             caption=ui.t(caption);
             float maxWidth=Math.max(dp(20),getWidth()-dp(18));
@@ -483,18 +542,24 @@ final class Deck extends LinearLayout {
             int n=e.getPointerCount(),op=e.getActionMasked();
             float unit=getResources().getDisplayMetrics().density;
             tx=e.getX();ty=n==2?(e.getY()+e.getY(1))/2:e.getY();
-            if(page==Page.PHONE){
-                if(gestures.busy())return true;
+            boolean phone=page==Page.PHONE;
+            if(phone && gestures.busy())return true;
+            if(phone && phoneMode!=PhoneMode.POINT){
                 if(op==MotionEvent.ACTION_DOWN){
                     touching=true;startX=tx;startY=ty;
-                    if(!flick)track.begin(1,tx/unit,ty/unit,e.getEventTime());
+                    track.resetScroll();
                 }else if(n>1 || op==MotionEvent.ACTION_CANCEL){
-                    touching=false;track.cancel();
-                }else if(touching && op==MotionEvent.ACTION_MOVE && !flick){
-                    track.move(1,tx/unit,ty/unit);
-                }else if(touching && op==MotionEvent.ACTION_UP){
-                    touching=false;track.cancel();
-                    if(flick)runPhone(PhoneActions.direction((tx-startX)/unit,(ty-startY)/unit));
+                    touching=false;track.resetScroll();
+                }else if(touching && (op==MotionEvent.ACTION_MOVE || op==MotionEvent.ACTION_UP)){
+                    if(phoneMode==PhoneMode.SCROLL){
+                        track.scrollList((ty-startY)/unit,scrollLength);
+                        startY=ty;
+                    }
+                    if(op==MotionEvent.ACTION_UP){
+                        touching=false;track.resetScroll();
+                        if(phoneMode==PhoneMode.SWIPE)
+                            runPhone(PhoneActions.direction((tx-startX)/unit,(ty-startY)/unit));
+                    }
                 }
                 invalidate();return true;
             }
@@ -521,11 +586,13 @@ final class Deck extends LinearLayout {
             if(op==MotionEvent.ACTION_DOWN || op==MotionEvent.ACTION_POINTER_DOWN || lift>=0){
                 Deck.this.removeCallbacks(hold);
                 track.contacts(remaining,tx/unit,ty/unit,middleY/unit,e.getEventTime());
-                if(op==MotionEvent.ACTION_DOWN)Deck.this.postDelayed(hold,Track.HOLD_MS);
+                if(!phone && op==MotionEvent.ACTION_DOWN)Deck.this.postDelayed(hold,Track.HOLD_MS);
             }else if(op==MotionEvent.ACTION_MOVE || op==MotionEvent.ACTION_UP){
                 track.move(n,tx/unit,ty/unit,middleY/unit);
                 if(op==MotionEvent.ACTION_UP){
-                    Deck.this.removeCallbacks(hold);track.end(e.getEventTime());touching=false;
+                    Deck.this.removeCallbacks(hold);
+                    if(phone)track.cancel();else track.end(e.getEventTime());
+                    touching=false;
                 }
             }
             invalidate();return true;

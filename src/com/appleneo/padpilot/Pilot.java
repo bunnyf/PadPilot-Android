@@ -74,7 +74,16 @@ public final class Pilot extends Activity {
     private int completed=0;
     private boolean visibilityPrompt, failed;
     private final Track track=new Track(this::mouse);
+    private boolean wheelWarning;
     void mouse(int btn,int x,int y,int wheel){
+        // A boot mouse report carries only buttons and X/Y. Don't silently drop a scroll.
+        if(wheel!=0 && ((bridge!=null && bridge.bootMouse()) || (ble!=null && ble.bootMouse()))){
+            if(!wheelWarning){
+                wheelWarning=true;
+                Toast.makeText(this,t("当前连接不支持滚轮，可在「手机遥控」中试用「手势滑动」。"),Toast.LENGTH_LONG).show();
+            }
+            if(btn==0 && x==0 && y==0)return;
+        }
         if(bridge!=null) bridge.mouse(btn,x,y,wheel);
         if(ble!=null) ble.mouse(btn,x,y,wheel);
     }
@@ -241,7 +250,7 @@ public final class Pilot extends Activity {
             if(manager!=null)paired(manager.getAdapter());
         }
         gap(inner,16);
-        inner.addView(text("v0.10   ·   仅使用蓝牙   ·   不上传数据",13,SUB,false));
+        inner.addView(text("v0.11   ·   仅使用蓝牙   ·   不上传数据",13,SUB,false));
         arrange();
     }
     void note(String msg){write(hint,msg);if(deck!=null)deck.notice(msg);}
@@ -375,6 +384,7 @@ public final class Pilot extends Activity {
         }
     }
     void connected(BluetoothDevice d){
+        wheelWarning=false;
         android.util.Log.i("PadPilot",bridge==null?"BLE keyboard and mouse ready":"Classic HID connected, mode="+bridge.mode);
         selected=d;
         step(4,"轻点选择，长按拖动，双指上下滚动。");
