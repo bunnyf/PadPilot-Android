@@ -14,28 +14,47 @@ public final class Check {
         LayoutCheck.run();
         byte[] d=Reports.SDP;
         byte[] keys=Reports.single(true), mouse=Reports.single(false);
-        check(keys.length+mouse.length==d.length);
+        int consumerStart=keys.length+mouse.length;
+        check(consumerStart<d.length);
         check(keys[7]==1 && mouse[7]==2 && keys[keys.length-1]==(byte)192 && mouse[mouse.length-1]==(byte)192);
-        check(Arrays.equals(Arrays.copyOfRange(d,keys.length,d.length),mouse));
-        int depth=0, size=0, count=0, id=0;
-        int[] in=new int[3],out=new int[3];
+        check(Arrays.equals(Arrays.copyOf(d,keys.length),keys));
+        check(Arrays.equals(Arrays.copyOfRange(d,keys.length,consumerStart),mouse));
+        same(Arrays.copyOfRange(d,consumerStart,consumerStart+8),5,12,9,1,161,1,133,3);
+        int depth=0, size=0, count=0, id=0,page=0;
+        List<Integer> usages=new ArrayList<>();
+        int[] in=new int[4],out=new int[4];
         for(int i=0;i<d.length;){
             int tag=d[i++]&255, n=tag&3;
             if(n==3)n=4;
             int value=n>0?d[i]&255:0;
+            if(n>=2)value|=(d[i+1]&255)<<8;
             i+=n;
             switch(tag){
+                case 0x05:page=value;break;
+                case 0x0a:if(page==12)usages.add(value);break;
                 case 0xa1:depth++;break;
                 case 0xc0:depth--;break;
                 case 0x85:id=value;break;
                 case 0x75:size=value;break;
                 case 0x95:count=value;break;
-                case 0x81:in[id]+=size*count;break;
+                case 0x81:
+                    if(id==Reports.CONSUMER){
+                        check(page==12);
+                        if(in[id]==0)check(value==2&&size==1&&count==2);
+                        else check(value==1&&in[id]==2);
+                    }
+                    in[id]+=size*count;break;
                 case 0x91:out[id]+=size*count;break;
             }
             check(depth>=0 && i<=d.length);
         }
-        check(depth==0 && in[1]==64 && in[2]==32 && out[1]==8);
+        check(depth==0 && in[1]==64 && in[2]==32 && in[3]==8 && out[1]==8 && out[3]==0);
+        check(usages.equals(Arrays.asList(0x224,0x223)));
+        same(Reports.consumer(Reports.AC_BACK),1);
+        same(Reports.consumer(Reports.AC_HOME),2);
+        same(Reports.consumer(0),0);
+        try {Reports.consumer(3);throw new AssertionError("both navigation keys pressed");}
+        catch(IllegalArgumentException expected){}
         same(Reports.key(11,8),8,0,11,0,0,0,0,0);
         same(Reports.key(0,0),0,0,0,0,0,0,0,0);
         same(Reports.mouse(2,-5,200,-200,false),2,251,127,129);
@@ -139,13 +158,34 @@ public final class Check {
         same(sent.remove(0),1,0,0,0);same(sent.remove(0),0,0,0,0);
         check(sent.isEmpty()&&t.canScroll());
         Keys k=new Keys((u,m)->sent.add(Reports.key(u,m)));
-        k.toggle(Keys.SHIFT);k.navigate(Keys.AndroidNav.BACK);
-        k.navigate(Keys.AndroidNav.HOME);k.navigate(Keys.AndroidNav.RECENTS);
+        List<Integer> consumer=new ArrayList<>();
+        Keys.ConsumerSink available=consumer::add;
+        Keys.ConsumerSink unavailable=mask->false;
+        Keys.ConsumerSink forbidden=mask->{throw new AssertionError("unexpected consumer key");};
+        k.toggle(Keys.SHIFT);
+        k.navigate(Keys.AndroidNav.BACK,Keys.NavMode.AUTO,available);
+        k.navigate(Keys.AndroidNav.HOME,Keys.NavMode.AUTO,available);
+        check(consumer.equals(Arrays.asList(1,2))&&k.mods==0&&sent.isEmpty());
+        k.navigate(Keys.AndroidNav.BACK,Keys.NavMode.AUTO,unavailable);
+        k.navigate(Keys.AndroidNav.HOME,Keys.NavMode.AUTO,unavailable);
+        k.toggle(Keys.CTRL);
+        k.navigate(Keys.AndroidNav.BACK,Keys.NavMode.COMPAT,forbidden);
+        k.navigate(Keys.AndroidNav.HOME,Keys.NavMode.COMPAT,forbidden);
+        for(int i=0;i<2;i++){
+            same(sent.remove(0),0,0,41,0,0,0,0,0);
+            same(sent.remove(0),8,0,7,0,0,0,0,0);
+        }
+        k.navigate(Keys.AndroidNav.BACK,Keys.NavMode.ORIGINAL,forbidden);
+        k.navigate(Keys.AndroidNav.HOME,Keys.NavMode.ORIGINAL,forbidden);
         same(sent.remove(0),8,0,41,0,0,0,0,0);
         same(sent.remove(0),8,0,40,0,0,0,0,0);
-        same(sent.remove(0),8,0,43,0,0,0,0,0);
+        for(Keys.NavMode mode:Keys.NavMode.values()){
+            k.navigate(Keys.AndroidNav.RECENTS,mode,forbidden);
+            same(sent.remove(0),8,0,43,0,0,0,0,0);
+        }
         check(k.mods==0&&sent.isEmpty());
-        System.out.println("OK: remote wheel only, both directions, step sizes, drag exclusion, Back/Home/Recents");
+        System.out.println("OK: remote wheel only, both directions, step sizes, drag exclusion");
+        System.out.println("OK: Consumer Back/Home, single-dispatch fallback, manual shortcuts and Recents");
         k.toggle(Keys.SHIFT);k.windows();k.windowsLanguage();
         k.macLanguage(false);k.macLanguage(true);
         k.toggle(Keys.GUI);k.tap(Keys.usage('e'));k.tap(Keys.usage('a'));
