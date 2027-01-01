@@ -36,7 +36,7 @@ Open **Settings** (设置) on the connection screen or the control panel to choo
 | --- | --- |
 | 触控板 · Trackpad | Tap to click. Hold the left button with one thumb and move the other, or long-press the pad to drag. Tap **Lock** to keep dragging across lifts and **Release** to drop. Scroll with two fingers or one thumb on the side strip. **Fine** reduces sensitivity and **Swap** swaps sides in landscape. |
 | 键盘 · Keyboard | Type with a split layout in landscape. Both sides have a space bar. Use the Win key, macOS and Windows input source shortcuts, or ⌘ H and ⌘ Tab. |
-| 手机遥控 · Remote | Move the pointer over a list. Tap Scroll up or Scroll down, or select Scroll and slide one finger. Select Swipe for a mouse drag. The bottom row sends Android shortcuts for Back, Home and Recents. |
+| 手机遥控 · Remote | Move the pointer over a list. Tap Scroll up or Scroll down, or select Scroll and slide one finger. Select Swipe for a mouse drag. The bottom row has Android Back, Home and Recents. If Back or Home has no effect, press and hold it to choose another shortcut. |
 | 自定义 · Custom keys | Tap an empty slot to add a key, chord, gesture or macro. Long-press a key to edit, swap or clear it. All 12 slots persist locally across rotations and restarts. |
 
 All tabs control the device named at the top. To control another phone, pair with that phone first. The heart button sends two clicks at the pointer. The receiving app decides whether a double click counts as a like. PadPilot cannot read the remote screen or send native multi-touch gestures.
@@ -65,7 +65,7 @@ For example, set Right Arrow to three cycles with a 5,000 ms delay. It sends onc
 
 ## Compatibility and privacy
 
-- Version 0.9 automatically switched to classic Bluetooth and opened the combined keyboard and mouse controls on a Samsung Galaxy A35. Version 0.8 reconnected to a physical iPad over classic Bluetooth on the same phone. Portrait and landscape trackpad layouts were checked on the phone. Version 0.6 connected to a Mac. Windows, other phones and app-specific gestures still need hands-on testing.
+- Version 0.12 was tested on a Samsung Galaxy A35 for keyboard and mouse connectivity and navigation key handling. A user reported that Back and Home worked again on a Huawei phone after the update. Version 0.8 reconnected to a physical iPad over classic Bluetooth and was checked in both orientations. Version 0.6 connected to a Mac. Results may vary by device and app.
 - PadPilot tries Bluetooth LE first. If startup fails or the receiver does not enable both keyboard and mouse input in time, it automatically switches to the classic Bluetooth [HID Device profile](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice) and keeps the selected target.
 - The [manifest](AndroidManifest.xml) requests only Bluetooth permissions. Preferences and key assignments stay on the phone. The preview shows local key presses and is never saved to disk. Tap **Hide** to clear and hide it before entering a password. Leaving the keyboard clears the preview. Moving the app to the background releases the connection.
 
