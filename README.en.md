@@ -36,7 +36,7 @@ Open **Settings** (设置) on the connection screen or the control panel to choo
 | --- | --- |
 | 触控板 · Trackpad | Tap to click. Hold the left button with one thumb and move the other, or long-press the pad to drag. Tap **Lock** to keep dragging across lifts and **Release** to drop. Scroll with two fingers or one thumb on the side strip. **Fine** reduces sensitivity and **Swap** swaps sides in landscape. |
 | 键盘 · Keyboard | Type with a split layout in landscape. Both sides have a space bar. Use the Win key, macOS and Windows input source shortcuts, or ⌘ H and ⌘ Tab. |
-| 手机遥控 · Phone remote | Position the pointer over the content first. Tap a direction for a mouse drag, or use single click, long press or double click. Adjust drag distance and optionally move the pointer back after release. |
+| 手机遥控 · Remote | Move the pointer over a list. Tap Scroll up or Scroll down, or select Scroll and slide one finger. Select Swipe for a mouse drag. The bottom row sends Android shortcuts for Back, Home and Recents. |
 | 自定义 · Custom keys | Tap an empty slot to add a key, chord, gesture or macro. Long-press a key to edit, swap or clear it. All 12 slots persist locally across rotations and restarts. |
 
 All tabs control the device named at the top. To control another phone, pair with that phone first. The heart button sends two clicks at the pointer. The receiving app decides whether a double click counts as a like. PadPilot cannot read the remote screen or send native multi-touch gestures.
