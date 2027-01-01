@@ -116,7 +116,36 @@ public final class Check {
         for(int i=0;i<3;i++)same(sent.remove(0),1,0,1,0);
         same(sent.remove(0),0,0,0,0);check(sent.isEmpty() && t.canScroll());
         System.out.println("OK: long-press jitter, drag priority, primary handoff, two-thumb drag, wheel and precision");
+        t.precise=false;
+        int[] steps={1,3,6};
+        for(boolean reverse:new boolean[]{false,true}){
+            t.reverse=reverse;
+            int sign=reverse?-1:1;
+            for(int i=0;i<steps.length;i++){
+                t.scrollButton(true,i);
+                t.scrollButton(false,i);
+                same(sent.remove(0),0,0,0,(sign*steps[i])&255);
+                same(sent.remove(0),0,0,0,(-sign*steps[i])&255);
+                t.scrollList(-24,i);
+                same(sent.remove(0),0,0,0,(-sign*(1<<i))&255);
+            }
+        }
+        t.reverse=false;
+        t.scrollList(11,1);t.resetScroll();t.scrollList(1,1);
+        check(sent.isEmpty());
+        t.scrollList(11,1);same(sent.remove(0),0,0,0,1);
+        t.begin(1,0,0,0);t.scrollButton(false,0);t.scrollList(42,1);t.cancel();
+        t.lock(true);t.scrollButton(true,2);t.scrollList(-42,2);t.cancel();
+        same(sent.remove(0),1,0,0,0);same(sent.remove(0),0,0,0,0);
+        check(sent.isEmpty()&&t.canScroll());
         Keys k=new Keys((u,m)->sent.add(Reports.key(u,m)));
+        k.toggle(Keys.SHIFT);k.navigate(Keys.AndroidNav.BACK);
+        k.navigate(Keys.AndroidNav.HOME);k.navigate(Keys.AndroidNav.RECENTS);
+        same(sent.remove(0),8,0,41,0,0,0,0,0);
+        same(sent.remove(0),8,0,40,0,0,0,0,0);
+        same(sent.remove(0),8,0,43,0,0,0,0,0);
+        check(k.mods==0&&sent.isEmpty());
+        System.out.println("OK: remote wheel only, both directions, step sizes, drag exclusion, Back/Home/Recents");
         k.toggle(Keys.SHIFT);k.windows();k.windowsLanguage();
         k.macLanguage(false);k.macLanguage(true);
         k.toggle(Keys.GUI);k.tap(Keys.usage('e'));k.tap(Keys.usage('a'));
