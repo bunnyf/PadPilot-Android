@@ -121,6 +121,7 @@ final class Bridge implements BluetoothProfile.ServiceListener {
                 byte[] data;
                 if(type==REPORT_TYPE_INPUT && id==Reports.KEYS) data=Reports.key(0,0);
                 else if(type==REPORT_TYPE_INPUT && id==Reports.MOUSE) data=Reports.mouse(buttons,0,0,0,boot);
+                else if(type==REPORT_TYPE_INPUT && id==Reports.CONSUMER && !boot && mode<2) data=Reports.consumer(0);
                 else if(type==REPORT_TYPE_OUTPUT && id==Reports.KEYS) data=new byte[]{leds};
                 else {proxy.reportError(device,ERROR_RSP_INVALID_RPT_ID);return;}
                 proxy.replyReport(device,type,id,size>0 && size<data.length ? Arrays.copyOf(data,size) : data);
@@ -161,14 +162,21 @@ final class Bridge implements BluetoothProfile.ServiceListener {
         clearTimer();
         remote=device; ui.connected(device);
     }
-    private void send(int id,byte[] body) {
-        if(remote==null || !registered || closed) return;
+    private boolean send(int id,byte[] body) {
+        if(remote==null || !registered || closed) return false;
         if(mode==2 && id!=Reports.KEYS || mode==3 && id!=Reports.MOUSE) {
-            ui.note(mode==2?"当前只注册了键盘。":"当前只注册了鼠标。");return;
+            ui.note(mode==2?"当前只注册了键盘。":"当前只注册了鼠标。");return false;
         }
         try {
-            if(!proxy.sendReport(remote,id,body)) ui.note("E1 · 系统未接受输入，请检查蓝牙连接。");
+            if(proxy.sendReport(remote,id,body))return true;
+            if(id!=Reports.CONSUMER || body[0]==0)ui.note("E1 · 系统未接受输入，请检查蓝牙连接。");
         } catch(RuntimeException e) { ui.note(ui.t("E2 · 发送失败 · ")+e.getClass().getSimpleName()); }
+        return false;
+    }
+    boolean consumer(int mask){
+        if(boot || mode>=2 || !send(Reports.CONSUMER,Reports.consumer(mask)))return false;
+        if(!send(Reports.CONSUMER,Reports.consumer(0)))send(Reports.CONSUMER,Reports.consumer(0));
+        return true;
     }
     boolean bootMouse(){return boot;}
     void mouse(int btn,int dx,int dy,int wheel) {

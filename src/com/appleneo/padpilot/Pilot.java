@@ -91,6 +91,9 @@ public final class Pilot extends Activity {
         if(bridge!=null)bridge.key(code,modifier);
         if(ble!=null)ble.key(code,modifier);
     }
+    boolean consumer(int mask){
+        return bridge!=null ? bridge.consumer(mask) : ble!=null && ble.consumer(mask);
+    }
 
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private LinearLayout col(){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);return c;}
@@ -250,7 +253,7 @@ public final class Pilot extends Activity {
             if(manager!=null)paired(manager.getAdapter());
         }
         gap(inner,16);
-        inner.addView(text("v0.11   ·   仅使用蓝牙   ·   不上传数据",13,SUB,false));
+        inner.addView(text("v0.12   ·   仅使用蓝牙   ·   不上传数据",13,SUB,false));
         arrange();
     }
     void note(String msg){write(hint,msg);if(deck!=null)deck.notice(msg);}

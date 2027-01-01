@@ -106,6 +106,8 @@ final class Lang {
         add("◁  返回", "◁  返回", "◁  Back");
         add("○  主页", "○  主畫面", "○  Home");
         add("□  最近任务", "□  最近使用", "□  Recents");
+        add("自动 · 优先系统键", "自動 · 優先系統鍵", "Auto · System key first");
+        add("若按键无效，长按返回或主页可切换按键方式。", "若按鍵無效，長按返回或主畫面可切換按鍵方式。", "If a key has no effect, hold Back or Home to change its shortcut.");
         add("←  左滑", "←  左滑", "←  Left");
         add("单击", "點一下", "Tap");
         add("右滑  →", "右滑  →", "Right  →");

@@ -41,7 +41,7 @@ final class Ble {
     private final ArrayDeque<BluetoothGattService> services=new ArrayDeque<>();
     private final Set<BluetoothGattCharacteristic> subscribed=new HashSet<>();
     private final ArrayDeque<Frame> queue=new ArrayDeque<>();
-    private BluetoothGattCharacteristic keys, pointer, output, bootKeys, bootPointer, bootOutput, protocol, control, battery;
+    private BluetoothGattCharacteristic keys, pointer, consumer, output, bootKeys, bootPointer, bootOutput, protocol, control, battery;
     private Runnable deadline;
     private static UUID uuid(int n){return new UUID(((long)n<<32)|0x1000L,0x800000805f9b34fbL);}
     private static final UUID CCC=uuid(0x2902), REF=uuid(0x2908);
@@ -120,6 +120,9 @@ final class Ble {
         bootKeys=field(hid,0x2a22,INPUT,R);
         bootOutput=field(hid,0x2a32,OUTPUT,R|W);
         bootPointer=field(hid,0x2a33,INPUT,R);
+        // Optional. Keep all existing HID handles in order, and do not require
+        // this subscription for the keyboard and pointer to become ready.
+        consumer=report(hid,Reports.CONSUMER,1);
         battery=field(service(0x180f),0x2a19,INPUT,R);
         BluetoothGattService info=service(0x180a);
         field(info,0x2a29,PROPERTY_READ,R,"PadPilot".getBytes(StandardCharsets.UTF_8));
@@ -180,6 +183,7 @@ final class Ble {
     private byte[] value(BluetoothGattCharacteristic c){
         if(c==protocol)return new byte[]{mode};
         if(c==keys||c==bootKeys)return Reports.key(0,0);
+        if(c==consumer)return Reports.consumer(0);
         if(c==pointer||c==bootPointer)return Reports.mouse(buttons,0,0,0,c==bootPointer);
         if(c==output||c==bootOutput)return new byte[]{leds};
         if(c==battery){
@@ -207,11 +211,14 @@ final class Ble {
         else if(desc!=null){
             if(!CCC.equals(desc.getUuid())||data[1]!=0||(data[0]!=0&&data[0]!=1))result=GATT_REQUEST_NOT_SUPPORTED;
             else if(data[0]==1){
-                if(c==keys||c==pointer||c==bootKeys||c==bootPointer){
+                if(c==keys||c==pointer||c==bootKeys||c==bootPointer||c==consumer){
                     peer=d;
                 }
                 subscribed.add(c);
-            }else if(subscribed.remove(c)&&(c==keyboard()||c==mouseInput()))ui.cancelMacro();
+            }else if(subscribed.remove(c)){
+                if(c==keyboard()||c==mouseInput())ui.cancelMacro();
+                if(c==consumer)queue.removeIf(f->f.c==consumer);
+            }
         }else if(c==output||c==bootOutput)leds=data[0];
         else if((c==control||c==protocol)&&(data[0]==0||data[0]==1)){
             if(c==control?data[0]==0:mode!=data[0])ui.cancelMacro();
@@ -288,6 +295,7 @@ final class Ble {
         buttons=0;
         if(enabled(keyboard()))queue.add(new Frame(keyboard(),Reports.key(0,0)));
         if(enabled(mouseInput()))queue.add(new Frame(mouseInput(),Reports.mouse(0,0,0,0,mode==0)));
+        if(mode==1 && enabled(consumer))queue.add(new Frame(consumer,Reports.consumer(0)));
         pump();
     }
     boolean supports(Macro macro){return macro.available(enabled(mouseInput()),enabled(keyboard()));}
@@ -299,6 +307,13 @@ final class Ble {
         BluetoothGattCharacteristic c=keyboard();
         if(!enabled(c)||code<0||code>0x73||(code==0&&modifier==0))return;
         queue.add(new Frame(c,Reports.key(code,modifier)));queue.add(new Frame(c,Reports.key(0,0)));pump();
+    }
+    boolean consumer(int mask){
+        if(mode!=1 || !enabled(consumer))return false;
+        queue.add(new Frame(consumer,Reports.consumer(mask)));
+        queue.add(new Frame(consumer,Reports.consumer(0)));
+        pump();
+        return true;
     }
     boolean bootMouse(){return mode==0;}
     void mouse(int b,int dx,int dy,int scroll){

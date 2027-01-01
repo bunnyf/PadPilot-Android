@@ -17,14 +17,26 @@ final class Keys {
     void windows(){shortcut(0,GUI);}
     void windowsLanguage(){shortcut(SPACE,GUI);}
     void macLanguage(boolean next){shortcut(SPACE,next?CTRL|ALT:CTRL);}
-    // Android physical keyboard navigation. Use Meta+Tab for the overview,
-    // not Alt+Tab, which can immediately switch apps when Alt is released.
+    // Return true as soon as the press is accepted. HID cannot tell us whether
+    // the host acted on a key, so never follow an accepted press with a shortcut.
+    interface ConsumerSink { boolean press(int mask); }
+    enum NavMode { AUTO, COMPAT, ORIGINAL }
     enum AndroidNav {
-        BACK(41), HOME(40), RECENTS(43); // Escape, Enter, Tab
-        final int usage;
-        AndroidNav(int usage){this.usage=usage;}
+        BACK(Reports.AC_BACK,41), HOME(Reports.AC_HOME,40), RECENTS(0,43);
+        final int mask,original;
+        AndroidNav(int mask,int original){this.mask=mask;this.original=original;}
     }
-    void navigate(AndroidNav key){shortcut(key.usage,GUI);}
+    void navigate(AndroidNav key,NavMode mode,ConsumerSink consumer){
+        clear();
+        if(key==AndroidNav.RECENTS || mode==NavMode.ORIGINAL){
+            // Meta+Tab keeps the overview open after release on supporting hosts.
+            shortcut(key.original,GUI);
+            return;
+        }
+        if(mode==NavMode.AUTO && consumer.press(key.mask))return;
+        if(key==AndroidNav.BACK)shortcut(41,0); // Plain Esc
+        else shortcut(usage('d'),GUI);          // Show desktop
+    }
     private static final String DIGITS="1234567890", SYMBOLS="-=[]\\#;'`,./";
     private static final String UPPER="!@#$%^&*()_+{}|~:\"~<>?";
     static int usage(char c){

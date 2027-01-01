@@ -396,11 +396,46 @@ final class Deck extends LinearLayout {
         updateKeys.add(()->button.setText(ui.t(phoneMode==PhoneMode.SWIPE?
             (up?"↑   上滑":"↓   下滑"):(up?"↑   向上滚动":"↓   向下滚动"))));
     }
+    private boolean showedNavHint;
+    private String navPreference(Keys.AndroidNav nav){
+        return "navigation."+nav.name()+"."+Integer.toHexString(device.hashCode());
+    }
+    private Keys.NavMode navMode(Keys.AndroidNav nav){
+        String saved=ui.getPreferences(0).getString(navPreference(nav),"");
+        for(Keys.NavMode mode:Keys.NavMode.values())if(mode.name().equals(saved))return mode;
+        return Keys.NavMode.AUTO;
+    }
     private void navKey(LinearLayout row,String title,Keys.AndroidNav nav){
-        tile(row,title,1,15,WHITE,AUX,()->{
+        boolean configurable=nav!=Keys.AndroidNav.RECENTS;
+        TextView button=tile(row,title,1,15,WHITE,AUX,()->{
             if(!allowKeys || !phoneReady())return;
-            keys.navigate(nav);
+            keys.navigate(nav,navMode(nav),ui::consumer);
+            if(configurable && !showedNavHint){
+                showedNavHint=true;
+                Toast.makeText(ui,ui.t("若按键无效，长按返回或主页可切换按键方式。"),Toast.LENGTH_SHORT).show();
+            }
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        });
+        if(!configurable)return;
+        button.setOnLongClickListener(anchor->{
+            if(!allowKeys || !phoneReady())return true;
+            boolean back=nav==Keys.AndroidNav.BACK;
+            PopupMenu popup=new PopupMenu(ui,anchor);
+            Menu menu=popup.getMenu();
+            Keys.NavMode selected=navMode(nav);
+            for(Keys.NavMode mode:Keys.NavMode.values()){
+                String label=mode==Keys.NavMode.AUTO?ui.t("自动 · 优先系统键"):
+                    mode==Keys.NavMode.COMPAT?(back?"Esc":"Win + D"):(back?"Win + Esc":"Win + Enter");
+                menu.add(1,mode.ordinal(),mode.ordinal(),label).setCheckable(true).setChecked(mode==selected);
+            }
+            menu.setGroupCheckable(1,true,true);
+            popup.setOnMenuItemClickListener(item->{
+                Keys.NavMode mode=Keys.NavMode.values()[item.getItemId()];
+                ui.getPreferences(0).edit().putString(navPreference(nav),mode.name()).apply();
+                return true;
+            });
+            popup.show();
+            return true;
         });
     }
     private void phoneModeKey(LinearLayout row,String title,PhoneMode mode){
